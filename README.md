@@ -1,25 +1,34 @@
-# Freight Rate Prediction Challenge
+# Freight Rate Prediction
 
-See `Freight_Rate_ML_Assessment.pdf` for the assessment instructions.
+Solution for Spotter ML assessment predicting posted_rate on 12,000 Nov-Dec 2025 loads.
 
-## What to do
+## Setup
 
-1. Train and validate your model using `data/train_test.csv`.
-2. Predict every load in `data/validation.csv`. Each load has a unique `load_id`.
-3. Fill the matching `predicted_rate` values in `data/validation_predictions_template.csv` and save it as `validation_predictions.csv`.
-4. Predict every row in `data/december_chart_inputs.csv` by filling its `predicted_rate` column.
-5. Install the scorer requirements and run:
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+    pip install scikit-learn
 
-```bash
-python -m pip install -r requirements.txt
-python score.py --predictions validation_predictions.csv --december-predictions data/december_chart_inputs.csv
-```
+## Run
 
-The scorer validates both files and creates `scorer_results/candidate_december.png`.
+    python src/train.py
+    python score.py --predictions validation_predictions.csv --december-predictions data/december_chart_inputs.csv
 
-## Submit
+## Outputs
+- validation_predictions.csv (12,000 predictions)
+- data/december_chart_inputs.csv (31 fixed Lexington -> Fort Wayne rows)
+- scorer_results/candidate_december.png
 
-- GitHub repository containing your code, dependencies, and run instructions
-- `validation_predictions.csv`
-- PDF or DOCX report containing your validation, data split approach and `candidate_december.png`
-- 2-3 minute Loom link
+## Approach
+- Dropped quote_signal: flips between +0.99 and -0.99 correlation across train months and turns into noise in Aug, Nov, and Dec. Dropping it lowered Aug clean MAE from ~$83 to $32.94.
+- Data cleaning: abs() on sign-flipped negative weights, train median imputation for missing weight, daily median imputation for missing market_index, and RPM outlier filtering [1.0, 4.0] on training folds only.
+- Model: 3-model HistGradientBoostingRegressor ensemble (depths 6, 7, 8) trained on rate-per-mile with spatial features, cyclical dates, and smoothed city target encodings.
+
+## Validation (3-Fold Expanding-Window CV)
+
+| Fold | All-Row MAE | Clean MAE | Clean MAPE | Clean R2 |
+| :--- | :--- | :--- | :--- | :--- |
+| Aug 2025 | $82.93 | $32.94 | 1.50% | 0.9986 |
+| Sep 2025 | $121.50 | $70.52 | 2.88% | 0.9946 |
+| Oct 2025 | $112.94 | $52.55 | 2.28% | 0.9969 |
+| Average | $105.79 | $52.00 | 2.22% | 0.9967 |
